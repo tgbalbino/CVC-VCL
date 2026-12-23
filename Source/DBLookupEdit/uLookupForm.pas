@@ -26,6 +26,7 @@ type
     function SplitStr(const Str, Delimiter: string): TArray<string>;
     procedure HideGridColumns;
     procedure ApplyColumnCaptions(const ACaptionCampos: string);
+    class function DefaultCaption(const AFieldName: string): string;
   public
     class function Execute(ADataSet: TDataSet; ACaptionCampos: string;
       HiddenFields: string = ''; DisplayFields: string = ''): Boolean;
@@ -111,21 +112,58 @@ begin
   end;
 end;
 
+// Titulo legivel para a coluna sem legenda em CaptionCampos, em vez do nome
+// do campo no banco (IDMUNICIPIO, NOME_MUNICIPIO).
+class function TfrmLookup.DefaultCaption(const AFieldName: string): string;
+const
+  Titulos: array[0..11, 0..1] of string = (
+    ('NOME_MUNICIPIO', 'Munic'#237'pio'),
+    ('DESCRICAO', 'Descri'#231#227'o'),
+    ('REFERENCIA', 'Refer'#234'ncia'),
+    ('CODIGO', 'C'#243'digo'),
+    ('CPFCNPJ', 'CPF/CNPJ'),
+    ('CODIGOBARRAS', 'C'#243'digo de barras'),
+    ('CODIGO_BARRAS', 'C'#243'digo de barras'),
+    ('STATUS', 'Situa'#231#227'o'),
+    ('REVISAO', 'Revis'#227'o'),
+    ('OUTROS', 'Outros'),
+    ('IDUF', 'UF'),
+    ('SIGLA', 'UF'));
+var
+  I: Integer;
+  Nome: string;
+begin
+  Nome := UpperCase(AFieldName);
+  for I := Low(Titulos) to High(Titulos) do
+    if Nome = Titulos[I, 0] then
+      Exit(Titulos[I, 1]);
+
+  // Chaves (ID, IDPESSOA, IDMUNICIPIO...).
+  if Copy(Nome, 1, 2) = 'ID' then
+    Exit('C'#243'digo');
+
+  Result := LowerCase(StringReplace(Nome, '_', ' ', [rfReplaceAll]));
+  if Result <> '' then
+    Result[1] := UpCase(Result[1]);
+end;
+
 procedure TfrmLookup.ApplyColumnCaptions(const ACaptionCampos: string);
 var
   Colunas: TArray<string>;
   I, IndiceCaption: Integer;
+  Titulo: string;
 begin
-  if ACaptionCampos = '' then
-    Exit;
-
   Colunas := SplitStr(ACaptionCampos, ',');
   IndiceCaption := 0;
   for I := 0 to DBGrid1.Columns.Count - 1 do
     if DBGrid1.Columns[I].Visible then
     begin
+      Titulo := '';
       if IndiceCaption <= High(Colunas) then
-        DBGrid1.Columns[I].Title.Caption := Trim(Colunas[IndiceCaption]);
+        Titulo := Trim(Colunas[IndiceCaption]);
+      if Titulo = '' then
+        Titulo := DefaultCaption(DBGrid1.Columns[I].Field.FieldName);
+      DBGrid1.Columns[I].Title.Caption := Titulo;
       Inc(IndiceCaption);
     end;
 end;
